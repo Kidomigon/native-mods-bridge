@@ -48,6 +48,7 @@ One PC so far: RTX 5070, Windows, Tequila 0.7.1, in story mode.
 - Made for Tequila 0.7.1 only. An update can break it or make it unneeded. Remove it if Tequila adds this itself.
 - VISE takes about 20 seconds to start. Mods attach after that.
 - On native, what you own in Rent Mod is kept in one file for all saves, not inside each save.
+- Homestead 0.3.0: its phone app closes again right after you open it on native. Homestead 0.4.0 and newer have no phone app and use the H key instead. Those versions have not been tested with the bridge yet.
 - If you install the Achievements mod, Tequila's own achievement pop-ups and extra pause menu entries are turned off so you don't see things twice.
 
 ## Something wrong?
