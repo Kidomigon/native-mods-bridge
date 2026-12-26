@@ -38,7 +38,7 @@ One PC so far: RTX 5070, Windows, Tequila 0.7.1, in story mode.
 | More Saved Outfits and Rename | 1.0.1 |
 | Extended Trunk Outfits | 1.0.0 |
 | Achievements | 3.2.1 |
-| Homestead | 0.3.0 |
+| Homestead | 0.5.1 |
 | Motels | 0.7.3 |
 
 "Tested" means each mod attached to the game and its own log showed no failure. Not every feature of every mod was tried. Reports for other mods and PCs are welcome in Issues.
@@ -48,7 +48,7 @@ One PC so far: RTX 5070, Windows, Tequila 0.7.1, in story mode.
 - Made for Tequila 0.7.1 only. An update can break it or make it unneeded. Remove it if Tequila adds this itself.
 - VISE takes about 20 seconds to start. Mods attach after that.
 - On native, what you own in Rent Mod is kept in one file for all saves, not inside each save.
-- Homestead 0.3.0: its phone app closes again right after you open it on native. Homestead 0.4.0 and newer have no phone app and use the H key instead. Those versions have not been tested with the bridge yet.
+- Homestead 0.3.0: its phone app closes again right after you open it on native. Update to 0.5.1, which has no phone app and opens with the H key instead. Its menu was opened and works.
 - If you install the Achievements mod, Tequila's own achievement pop-ups and extra pause menu entries are turned off so you don't see things twice.
 
 ## Something wrong?
