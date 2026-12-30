@@ -40,19 +40,19 @@ static BOOL patchImport(HMODULE m, const char *fn, void *to, void **old) {
     for (; *l; l++, t++) if (!(*l >> 63) && !strcmp((char *)b + (DWORD)*l + 2, fn)) { *old = (void *)*t; return put(t, &to, 8); } }
   return FALSE; }
 static SIZE_T WINAPI query(LPCVOID a, PMEMORY_BASIC_INFORMATION i, SIZE_T n) { if (!ready) { if (i && n) memset(i, 0, n); return 0; } return VirtualQuery(a, i, n); }
-static BOOL gateOk, nameOk;
+static BOOL gateOk, nameOk; static DWORD achError;
 // Runs in our DllMain: the mod's own thread cannot begin before both lookups are ours.
 static void early(void) {
   WCHAR p[MAX_PATH]; void *old; if (!join(p, mods, L"\\Achievements.dll") || GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) return;
-  if (!GetEnvironmentVariableW(L"LARP_ACHIEVEMENTS", NULL, 0)) SetEnvironmentVariableW(L"LARP_ACHIEVEMENTS", L"1");
-  if (!GetEnvironmentVariableW(L"LARP_ACHIEVEMENT_TOASTS", NULL, 0)) SetEnvironmentVariableW(L"LARP_ACHIEVEMENT_TOASTS", L"off");
-  if (!GetEnvironmentVariableW(L"LARP_PAUSE_ENTRIES", NULL, 0)) SetEnvironmentVariableW(L"LARP_PAUSE_ENTRIES", L"0");
+  static const WCHAR *const set[3][2] = {{L"LARP_ACHIEVEMENTS", L"1"}, {L"LARP_ACHIEVEMENT_TOASTS", L"off"}, {L"LARP_PAUSE_ENTRIES", L"0"}}; BOOL ours[3];
+  for (int i = 0; i < 3; i++) if ((ours[i] = !GetEnvironmentVariableW(set[i][0], NULL, 0))) SetEnvironmentVariableW(set[i][0], set[i][1]);
   if (GetModuleHandleW(L"Achievements.dll")) return;   // loaded before us: too late to help it
-  ach = LoadLibraryExW(p, NULL, LOAD_WITH_ALTERED_SEARCH_PATH); if (!ach) return;
+  ach = LoadLibraryExW(p, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+  if (!ach) { achError = GetLastError(); for (int i = 0; i < 3; i++) if (ours[i]) SetEnvironmentVariableW(set[i][0], NULL); return; }   // Tequila shows its own then
   nameOk = patchImport(ach, "K32GetModuleBaseNameW", (void *)name, (void **)&realName); gateOk = patchImport(ach, "VirtualQuery", (void *)query, &old); }
 static void achievements(void) {
   void *mine[2] = { (void *)HCHttpCallRequestSetRequestBodyBytes, (void *)HCHttpCallRequestSetRequestBodyString };
-  if (!ach) { say("achievements: no Achievements.dll in mods (or it loaded before this file)"); return; }
+  if (!ach) { if (achError) say("achievements: Achievements.dll did not load (%lu)", achError); else say("achievements: no Achievements.dll in mods (or it loaded before this file)"); return; }
   say("achievements: loaded, name lookup %d, gate %d", nameOk, gateOk);
   // The mod checks that these slots lead to functions of these names.
   if (!put(game + SLOT_BYTES, mine, 16)) { say("achievements: slots not writable"); return; }
