@@ -71,7 +71,9 @@ static void sizes(void) { static HMODULE all[2048]; DWORD n = 0; WCHAR p[MAX_PAT
   if (!K32EnumProcessModules(GetCurrentProcess(), all, sizeof all, &n)) return; n = n > sizeof all ? 2048 : n / 8;
   for (DWORD i = 0; i < n; i++) { int k = 0; while (k < dones && done[k] != all[i]) k++; if (k < dones || all[i] == self || dones == 256) continue;
     if (!GetModuleFileNameW(all[i], p, MAX_PATH) || (_wcsnicmp(p, mods, lm) && _wcsnicmp(p, plug, lp))) continue;
-    void *old; done[dones++] = all[i]; if (patchImport(all[i], "K32GetModuleInformation", (void *)info, &old) || patchImport(all[i], "GetModuleInformation", (void *)info, &old)) say("size lookup: %ls", wcsrchr(p, L'\\') + 1); } }
+    HMODULE hold; if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)all[i], &hold)) continue;   // it may be unloaded meanwhile
+    void *old; done[dones++] = all[i]; if (patchImport(all[i], "K32GetModuleInformation", (void *)info, &old) || patchImport(all[i], "GetModuleInformation", (void *)info, &old)) say("size lookup: %ls", wcsrchr(p, L'\\') + 1);
+    FreeLibrary(hold); } }
 static DWORD WINAPI sweep(LPVOID x) { (void)x; for (int i = 0; i < 60; i++) { sizes(); Sleep(500); } return 0; }static DWORD WINAPI work(LPVOID x) { (void)x;
   WCHAR p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\logs\\native-mods-bridge.log", root); lf = _wfopen(p, L"w"); say("Native Mods Bridge 1.0.0, native game at %p", (void *)game);
   BYTE first = game[TICK]; if (first != 0x41) say("note: the script update was changed before us");
