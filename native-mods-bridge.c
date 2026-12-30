@@ -16,10 +16,12 @@
 #define SLOT_BYTES 0x6794070u     // game's import of HCHttpCallRequestSetRequestBodyBytes
 #define SLOT_STRING 0x6794078u    // ... SetRequestBodyString
 static WCHAR root[MAX_PATH], mods[MAX_PATH]; static volatile LONG ready; static HMODULE ach; static BYTE *game; static FILE *lf; static HMODULE self;
-static void say(const char *f, ...) { if (!lf) return; SYSTEMTIME t; GetLocalTime(&t); fprintf(lf, "%02d:%02d:%02d.%03d ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
-  va_list a; va_start(a, f); vfprintf(lf, f, a); va_end(a); fputc('\n', lf); fflush(lf); }
+// One write per line: two threads use this.
+static void say(const char *f, ...) { if (!lf) return; char b[4096]; SYSTEMTIME t; GetLocalTime(&t); int n = snprintf(b, 32, "%02d:%02d:%02d.%03d ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+  va_list a; va_start(a, f); vsnprintf(b + n, sizeof b - n - 1, f, a); va_end(a); strcat(b, "\n"); fputs(b, lf); fflush(lf); }
 // a + b, or FALSE and an empty path when that is too long (_snwprintf leaves the end off then).
 static BOOL join(WCHAR *to, const WCHAR *a, const WCHAR *b) { int n = _snwprintf(to, MAX_PATH, L"%ls%ls", a, b); if (n >= 0 && n < MAX_PATH) return TRUE; *to = 0; return FALSE; }
+static void openLog(void) { WCHAR p[MAX_PATH]; if (join(p, root, L"\\logs")) CreateDirectoryW(p, NULL); if (join(p, root, L"\\logs\\native-mods-bridge.log")) lf = _wfopen(p, L"w"); }
 // What the native version has no library for: the same "not there" answer Tequila gives.
 __declspec(dllexport) long HCHttpCallRequestSetRequestBodyBytes(void *c, const void *b, unsigned n) { (void)c; (void)b; (void)n; return (long)0x80004001; }
 __declspec(dllexport) long HCHttpCallRequestSetRequestBodyString(void *c, const char *s) { (void)c; (void)s; return (long)0x80004001; }
@@ -76,10 +78,10 @@ static void sizes(void) { static HMODULE all[2048]; DWORD n = 0; WCHAR p[MAX_PAT
   for (DWORD i = 0; i < n; i++) { int k = 0; while (k < dones && done[k] != all[i]) k++; if (k < dones || all[i] == self || dones == 256) continue;
     if (!GetModuleFileNameW(all[i], p, MAX_PATH) || (_wcsnicmp(p, mods, lm) && _wcsnicmp(p, plug, lp))) continue;
     HMODULE hold; if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)all[i], &hold)) continue;   // it may be unloaded meanwhile
-    void *old; done[dones++] = all[i]; if (patchImport(all[i], "K32GetModuleInformation", (void *)info, &old) || patchImport(all[i], "GetModuleInformation", (void *)info, &old)) say("size lookup: %ls", wcsrchr(p, L'\\') + 1);
+    void *old; done[dones++] = all[i]; if (patchImport(all[i], "K32GetModuleInformation", (void *)info, &old) || patchImport(all[i], "GetModuleInformation", (void *)info, &old)) { char u[MAX_PATH * 3]; if (WideCharToMultiByte(CP_UTF8, 0, wcsrchr(p, L'\\') + 1, -1, u, sizeof u, NULL, NULL)) say("size lookup: %s", u); }
     FreeLibrary(hold); } }
 static DWORD WINAPI sweep(LPVOID x) { (void)x; for (int i = 0; i < 60; i++) { sizes(); Sleep(500); } return 0; }static DWORD WINAPI work(LPVOID x) { (void)x;
-  WCHAR p[MAX_PATH]; if (join(p, root, L"\\logs\\native-mods-bridge.log")) lf = _wfopen(p, L"w"); say("Native Mods Bridge 1.0.0, native game at %p", (void *)game);
+  WCHAR p[MAX_PATH]; openLog(); say("Native Mods Bridge 1.0.0, native game at %p", (void *)game);
   BYTE first = game[TICK]; if (first != 0x41) say("note: the script update was changed before us");
   int i; for (i = 0; i < 60000 && game[TICK] == 0x41; i++) Sleep(5); if (i == 60000) { say("Tequila never finished starting; nothing done"); return 0; }
   Sleep(250);
@@ -101,7 +103,7 @@ static DWORD WINAPI sweep(LPVOID x) { (void)x; for (int i = 0; i < 60; i++) { si
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)r; if (why != DLL_PROCESS_ATTACH) return TRUE; self = h; DisableThreadLibraryCalls(h);
   WCHAR p[MAX_PATH]; DWORD n = GetModuleFileNameW(NULL, p, MAX_PATH); if (!n || n >= MAX_PATH) return TRUE; WCHAR *s = wcsrchr(p, L'\\'); if (!s) return TRUE; *s = 0; WCHAR *d = wcsrchr(p, L'\\'); if (!d || _wcsicmp(d, L"\\native")) return TRUE; *d = 0; wcscpy(root, p);
   game = (BYTE *)GetModuleHandleW(NULL); IMAGE_NT_HEADERS64 *nt = (void *)(game + ((IMAGE_DOS_HEADER *)game)->e_lfanew);
-  if (nt->FileHeader.TimeDateStamp != STAMP || nt->OptionalHeader.SizeOfImage < ORIG_SIZE) return TRUE;
+  if (nt->FileHeader.TimeDateStamp != STAMP || nt->OptionalHeader.SizeOfImage < ORIG_SIZE) { openLog(); say("Native Mods Bridge 1.0.0: this is not game build 1.0.2.1; nothing done"); if (lf) fclose(lf); lf = NULL; return TRUE; }
   HMODULE pin; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)h, &pin);
   n = GetModuleFileNameW(h, mods, MAX_PATH); if (!n || n >= MAX_PATH || !(s = wcsrchr(mods, L'\\'))) return TRUE; *s = 0; early();
   HANDLE th = CreateThread(NULL, 0, work, NULL, 0, NULL); if (th) CloseHandle(th); return TRUE; }
