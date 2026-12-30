@@ -50,6 +50,9 @@ static void early(void) {
   ach = LoadLibraryExW(p, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
   if (!ach) { achError = GetLastError(); for (int i = 0; i < 3; i++) if (ours[i]) SetEnvironmentVariableW(set[i][0], NULL); return; }   // Tequila shows its own then
   nameOk = patchImport(ach, "K32GetModuleBaseNameW", (void *)name, (void **)&realName); gateOk = patchImport(ach, "VirtualQuery", (void *)query, &old); }
+// End of the {...} an id belongs to: the one after it ("5":{...}) or the one around it ({"id":"5",...}).
+static char *entryEnd(char *p) { int d = p[strspn(p, " \t\r\n")] != ':';
+  for (; *p; p++) { if (*p == '"') { while (*++p && *p != '"') if (*p == '\\' && p[1]) p++; if (!*p) break; } else if (*p == '{') d++; else if (*p == '}' && --d <= 0) return p; } return NULL; }
 static void achievements(void) {
   void *mine[2] = { (void *)HCHttpCallRequestSetRequestBodyBytes, (void *)HCHttpCallRequestSetRequestBodyString };
   if (!ach) { if (achError) say("achievements: Achievements.dll did not load (%lu)", achError); else say("achievements: no Achievements.dll in mods (or it loaded before this file)"); return; }
@@ -68,7 +71,7 @@ static void achievements(void) {
     char *q = strstr(t, "\"entries\""); if (!q || !strrchr(t, '}')) continue; last = fa.ftLastWriteTime; q += 9;
     int k = 0, len = sprintf(body, "{\"action\":\"progressUpdate\",\"serviceConfigId\":\"native\",\"titleId\":2035456122,\"userId\":\"0\",\"achievements\":[");
     while ((q = strchr(q, '"'))) { char *e2; long id = strtol(q + 1, &e2, 10); if (e2 == q + 1 || *e2 != '"') { q++; continue; }
-      char *pc = strstr(e2, "\"percent\""); if (!pc) break; pc = strchr(pc, ':'); if (!pc) break; int v = atoi(pc + 1); char *end = strchr(pc, '}'); if (!end) break; q = end;
+      char *end = entryEnd(e2 + 1); if (!end) break; q = end; char *pc = strstr(e2, "\"percent\""); if (!pc || pc > end) continue; pc = strchr(pc, ':'); if (!pc) break; int v = atoi(pc + 1);
       if (id > 0 && id <= 54 && v > sent[id] && v <= 100 && len < 7900) { len += sprintf(body + len, "%s{\"id\":\"%ld\",\"percentComplete\":%d}", k++ ? "," : "", id, v); sent[id] = v; } }
     if (k) { strcpy(body + len, "]}"); ((long (*)(void *, const char *))*(void **)(game + SLOT_STRING))(NULL, body); say("achievements: passed on %d: %s", k, strchr(body, '[')); } } }
 static BOOL WINAPI info(HANDLE p, HMODULE m, MODULEINFO *i, DWORD n) { BOOL r = K32GetModuleInformation(p, m, i, n); if (r && (BYTE *)m == game) i->SizeOfImage = ORIG_SIZE; return r; }
