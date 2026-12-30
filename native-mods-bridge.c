@@ -18,6 +18,8 @@
 static WCHAR root[MAX_PATH], mods[MAX_PATH]; static volatile LONG ready; static HMODULE ach; static BYTE *game; static FILE *lf; static HMODULE self;
 static void say(const char *f, ...) { if (!lf) return; SYSTEMTIME t; GetLocalTime(&t); fprintf(lf, "%02d:%02d:%02d.%03d ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
   va_list a; va_start(a, f); vfprintf(lf, f, a); va_end(a); fputc('\n', lf); fflush(lf); }
+// a + b, or FALSE and an empty path when that is too long (_snwprintf leaves the end off then).
+static BOOL join(WCHAR *to, const WCHAR *a, const WCHAR *b) { int n = _snwprintf(to, MAX_PATH, L"%ls%ls", a, b); if (n >= 0 && n < MAX_PATH) return TRUE; *to = 0; return FALSE; }
 // What the native version has no library for: the same "not there" answer Tequila gives.
 __declspec(dllexport) long HCHttpCallRequestSetRequestBodyBytes(void *c, const void *b, unsigned n) { (void)c; (void)b; (void)n; return (long)0x80004001; }
 __declspec(dllexport) long HCHttpCallRequestSetRequestBodyString(void *c, const char *s) { (void)c; (void)s; return (long)0x80004001; }
@@ -39,7 +41,7 @@ static SIZE_T WINAPI query(LPCVOID a, PMEMORY_BASIC_INFORMATION i, SIZE_T n) { i
 static BOOL gateOk, nameOk;
 // Runs in our DllMain: the mod's own thread cannot begin before both lookups are ours.
 static void early(void) {
-  WCHAR p[MAX_PATH]; void *old; _snwprintf(p, MAX_PATH, L"%ls\\Achievements.dll", mods); if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) return;
+  WCHAR p[MAX_PATH]; void *old; if (!join(p, mods, L"\\Achievements.dll") || GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) return;
   if (!GetEnvironmentVariableW(L"LARP_ACHIEVEMENTS", NULL, 0)) SetEnvironmentVariableW(L"LARP_ACHIEVEMENTS", L"1");
   if (!GetEnvironmentVariableW(L"LARP_ACHIEVEMENT_TOASTS", NULL, 0)) SetEnvironmentVariableW(L"LARP_ACHIEVEMENT_TOASTS", L"off");
   if (!GetEnvironmentVariableW(L"LARP_PAUSE_ENTRIES", NULL, 0)) SetEnvironmentVariableW(L"LARP_PAUSE_ENTRIES", L"0");
@@ -56,7 +58,8 @@ static void achievements(void) {
   for (int i = 0; i < 1200 && *(void **)(game + SLOT_STRING) == mine[1]; i++) Sleep(100);
   if (*(void **)(game + SLOT_STRING) == mine[1]) { say("achievements: the mod did not attach"); return; }
   say("achievements: the mod is attached");
-  WCHAR dd[MAX_PATH], f[MAX_PATH]; if (!GetEnvironmentVariableW(L"LARP_DATA_DIR", dd, MAX_PATH)) return; _snwprintf(f, MAX_PATH, L"%ls\\7952987A\\achievements.json", dd);
+  WCHAR dd[MAX_PATH], f[MAX_PATH]; DWORD dn = GetEnvironmentVariableW(L"LARP_DATA_DIR", dd, MAX_PATH);
+  if (!dn || dn >= MAX_PATH || !join(f, dd, L"\\7952987A\\achievements.json")) { say("achievements: no data folder, or its path is too long; progress is not passed on"); return; }
   int sent[64] = {0}; FILETIME last = {0}; static char t[65536], body[8192];
   for (;; Sleep(1500)) { WIN32_FILE_ATTRIBUTE_DATA fa; if (!GetFileAttributesExW(f, GetFileExInfoStandard, &fa) || !CompareFileTime(&fa.ftLastWriteTime, &last)) continue;
     HANDLE h = CreateFileW(f, GENERIC_READ, 7, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) continue; DWORD n = 0; BOOL r = ReadFile(h, t, sizeof t - 1, &n, NULL); CloseHandle(h); if (!r || !n) continue; t[n] = 0;
@@ -68,7 +71,7 @@ static void achievements(void) {
     if (k) { strcpy(body + len, "]}"); ((long (*)(void *, const char *))*(void **)(game + SLOT_STRING))(NULL, body); say("achievements: passed on %d: %s", k, strchr(body, '[')); } } }
 static BOOL WINAPI info(HANDLE p, HMODULE m, MODULEINFO *i, DWORD n) { BOOL r = K32GetModuleInformation(p, m, i, n); if (r && (BYTE *)m == game) i->SizeOfImage = ORIG_SIZE; return r; }
 static HMODULE done[256]; static int dones;
-static void sizes(void) { static HMODULE all[2048]; DWORD n = 0; WCHAR p[MAX_PATH], plug[MAX_PATH]; _snwprintf(plug, MAX_PATH, L"%ls\\plugins\\", root); size_t lm = wcslen(mods), lp = wcslen(plug);
+static void sizes(void) { static HMODULE all[2048]; DWORD n = 0; WCHAR p[MAX_PATH], plug[MAX_PATH]; if (!join(plug, root, L"\\plugins\\")) return; size_t lm = wcslen(mods), lp = wcslen(plug);
   if (!K32EnumProcessModules(GetCurrentProcess(), all, sizeof all, &n)) return; n = n > sizeof all ? 2048 : n / 8;
   for (DWORD i = 0; i < n; i++) { int k = 0; while (k < dones && done[k] != all[i]) k++; if (k < dones || all[i] == self || dones == 256) continue;
     if (!GetModuleFileNameW(all[i], p, MAX_PATH) || (_wcsnicmp(p, mods, lm) && _wcsnicmp(p, plug, lp))) continue;
@@ -76,12 +79,12 @@ static void sizes(void) { static HMODULE all[2048]; DWORD n = 0; WCHAR p[MAX_PAT
     void *old; done[dones++] = all[i]; if (patchImport(all[i], "K32GetModuleInformation", (void *)info, &old) || patchImport(all[i], "GetModuleInformation", (void *)info, &old)) say("size lookup: %ls", wcsrchr(p, L'\\') + 1);
     FreeLibrary(hold); } }
 static DWORD WINAPI sweep(LPVOID x) { (void)x; for (int i = 0; i < 60; i++) { sizes(); Sleep(500); } return 0; }static DWORD WINAPI work(LPVOID x) { (void)x;
-  WCHAR p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\logs\\native-mods-bridge.log", root); lf = _wfopen(p, L"w"); say("Native Mods Bridge 1.0.0, native game at %p", (void *)game);
+  WCHAR p[MAX_PATH]; if (join(p, root, L"\\logs\\native-mods-bridge.log")) lf = _wfopen(p, L"w"); say("Native Mods Bridge 1.0.0, native game at %p", (void *)game);
   BYTE first = game[TICK]; if (first != 0x41) say("note: the script update was changed before us");
   int i; for (i = 0; i < 60000 && game[TICK] == 0x41; i++) Sleep(5); if (i == 60000) { say("Tequila never finished starting; nothing done"); return 0; }
   Sleep(250);
   SetEnvironmentVariableW(L"VISE_XINPUT_NO_BOOTSTRAP", NULL);
-  _snwprintf(p, MAX_PATH, L"%ls\\vise_core.dll", root); BOOL vise = GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; _snwprintf(p, MAX_PATH, L"%ls\\xinput1_4.dll", root); vise = vise && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES;
+  BOOL vise = join(p, root, L"\\vise_core.dll") && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; vise = vise && join(p, root, L"\\xinput1_4.dll") && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES;
   // VISE's story save blobs would seem to work and lose the data (VISE #508). Without the import table it says
   // "not installed" instead, and mods fall back to their own file. The table is back once VISE is past that step.
   IMAGE_DATA_DIRECTORY none = {0}, kept, *imp = &((IMAGE_NT_HEADERS64 *)(game + ((IMAGE_DOS_HEADER *)game)->e_lfanew))->OptionalHeader.DataDirectory[1]; kept = *imp;
@@ -100,5 +103,5 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)r; if (why != DLL_
   game = (BYTE *)GetModuleHandleW(NULL); IMAGE_NT_HEADERS64 *nt = (void *)(game + ((IMAGE_DOS_HEADER *)game)->e_lfanew);
   if (nt->FileHeader.TimeDateStamp != STAMP || nt->OptionalHeader.SizeOfImage < ORIG_SIZE) return TRUE;
   HMODULE pin; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)h, &pin);
-  if (!GetModuleFileNameW(h, mods, MAX_PATH) || !(s = wcsrchr(mods, L'\\'))) return TRUE; *s = 0; early();
+  n = GetModuleFileNameW(h, mods, MAX_PATH); if (!n || n >= MAX_PATH || !(s = wcsrchr(mods, L'\\'))) return TRUE; *s = 0; early();
   HANDLE th = CreateThread(NULL, 0, work, NULL, 0, NULL); if (th) CloseHandle(th); return TRUE; }
