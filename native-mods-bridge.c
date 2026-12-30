@@ -94,6 +94,7 @@ static DWORD WINAPI sweep(LPVOID x) { (void)x; for (int i = 0; i < 60; i++) { si
   BOOL vise = join(p, root, L"\\vise_core.dll") && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; vise = vise && join(p, root, L"\\xinput1_4.dll") && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES;
   // VISE's story save blobs would seem to work and lose the data (VISE #508). Without the import table it says
   // "not installed" instead, and mods fall back to their own file. The table is back once VISE is past that step.
+  // VISE 1.2.0 and newer fixed #508 and do not look at the table for this, so there it changes nothing.
   IMAGE_DATA_DIRECTORY none = {0}, kept, *imp = &((IMAGE_NT_HEADERS64 *)(game + ((IMAGE_DOS_HEADER *)game)->e_lfanew))->OptionalHeader.DataDirectory[1]; kept = *imp;
   if (vise) { put(imp, &none, sizeof none); HMODULE m = LoadLibraryExW(p, NULL, LOAD_WITH_ALTERED_SEARCH_PATH); say("VISE: %s (%lu)", m ? "loaded" : "FAILED", m ? 0 : GetLastError());
     // Mods that use ViceHook look for it once they see the game: let it be there first.
