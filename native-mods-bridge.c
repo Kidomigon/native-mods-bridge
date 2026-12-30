@@ -1,4 +1,4 @@
-// Native Mods Bridge 1.0.0 - lets mods made for the classic runners (VODKA, Tequila classic) work with
+// Native Mods Bridge 1.0.1 - lets mods made for the classic runners (VODKA, Tequila classic) work with
 // Tequila's native PC version. Does nothing in classic. No game code or data is in here.
 //  * starts VISE (xinput1_4.dll beside tequila.exe), which the native version does not load itself
 //  * shows mods the game's original size, which many of them check
@@ -84,7 +84,7 @@ static void sizes(void) { static HMODULE all[2048]; DWORD n = 0; WCHAR p[MAX_PAT
     void *old; done[dones++] = all[i]; if (patchImport(all[i], "K32GetModuleInformation", (void *)info, &old) || patchImport(all[i], "GetModuleInformation", (void *)info, &old)) { char u[MAX_PATH * 3]; if (WideCharToMultiByte(CP_UTF8, 0, wcsrchr(p, L'\\') + 1, -1, u, sizeof u, NULL, NULL)) say("size lookup: %s", u); }
     FreeLibrary(hold); } }
 static DWORD WINAPI sweep(LPVOID x) { (void)x; for (int i = 0; i < 60; i++) { sizes(); Sleep(500); } return 0; }static DWORD WINAPI work(LPVOID x) { (void)x;
-  WCHAR p[MAX_PATH]; openLog(); say("Native Mods Bridge 1.0.0, native game at %p", (void *)game);
+  WCHAR p[MAX_PATH]; openLog(); say("Native Mods Bridge 1.0.1, native game at %p", (void *)game);
   BYTE first = game[TICK]; if (first != 0x41) say("note: the script update was changed before us");
   int i; for (i = 0; i < 60000 && game[TICK] == 0x41; i++) Sleep(5); if (i == 60000) { say("Tequila never finished starting; nothing done"); return 0; }
   Sleep(250);
@@ -106,7 +106,7 @@ static DWORD WINAPI sweep(LPVOID x) { (void)x; for (int i = 0; i < 60; i++) { si
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)r; if (why != DLL_PROCESS_ATTACH) return TRUE; self = h; DisableThreadLibraryCalls(h);
   WCHAR p[MAX_PATH]; DWORD n = GetModuleFileNameW(NULL, p, MAX_PATH); if (!n || n >= MAX_PATH) return TRUE; WCHAR *s = wcsrchr(p, L'\\'); if (!s) return TRUE; *s = 0; WCHAR *d = wcsrchr(p, L'\\'); if (!d || _wcsicmp(d, L"\\native")) return TRUE; *d = 0; wcscpy(root, p);
   game = (BYTE *)GetModuleHandleW(NULL); IMAGE_NT_HEADERS64 *nt = (void *)(game + ((IMAGE_DOS_HEADER *)game)->e_lfanew);
-  if (nt->FileHeader.TimeDateStamp != STAMP || nt->OptionalHeader.SizeOfImage < ORIG_SIZE) { openLog(); say("Native Mods Bridge 1.0.0: this is not game build 1.0.2.1; nothing done"); if (lf) fclose(lf); lf = NULL; return TRUE; }
+  if (nt->FileHeader.TimeDateStamp != STAMP || nt->OptionalHeader.SizeOfImage < ORIG_SIZE) { openLog(); say("Native Mods Bridge 1.0.1: this is not game build 1.0.2.1; nothing done"); if (lf) fclose(lf); lf = NULL; return TRUE; }
   HMODULE pin; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)h, &pin);
   n = GetModuleFileNameW(h, mods, MAX_PATH); if (!n || n >= MAX_PATH || !(s = wcsrchr(mods, L'\\'))) return TRUE; *s = 0; early();
   HANDLE th = CreateThread(NULL, 0, work, NULL, 0, NULL); if (th) CloseHandle(th); return TRUE; }
