@@ -84,12 +84,13 @@ static void loaded_mod_sets_env(void) { wcscpy(mods, L"C:\\t\\mods"); mod("x", T
 static void progress_keys(void) { PASSED("{\"entries\":{\"5\":{\"percent\":10},\"6\":{\"t\":{\"a\":1},\"percent\":100}}}", "[{\"id\":\"5\",\"percentComplete\":10},{\"id\":\"6\",\"percentComplete\":100}]}"); }
 static void progress_list(void) { PASSED("{\"entries\":[{\"id\":\"5\",\"percent\":10},{\"id\":\"6\",\"percent\":100}]}", "[{\"id\":\"5\",\"percentComplete\":10},{\"id\":\"6\",\"percentComplete\":100}]}"); }
 static void progress_not_borrowed(void) { PASSED("{\"entries\":{\"5\":{\"seen\":true},\"6\":{\"percent\":100}}}", "[{\"id\":\"6\",\"percentComplete\":100}]}"); }
+static void progress_not_borrowed_plain(void) { PASSED("{\"entries\":{\"5\":true,\"7\":\"8\",\"6\":{\"percent\":100}}}", "[{\"id\":\"6\",\"percentComplete\":100}]}"); }
 static void progress_cut_short(void) { PASSED("{\"entries\":{\"5\":{\"percent\":10},\"6\":{\"percent\":1", "[{\"id\":\"5\",\"percentComplete\":10}]}"); }
 static void progress_junk(void) { run("{\"entries\":{\"99999999999999999999\":{\"percent\":5},\"-1\":{\"percent\":5},\"\":\"\\\"\",\"7\":{\"percent\":101}}}"); CHECK(!calls); }
 
 static const struct { const char *n; void (*f)(void); } T[] = {
 #define C(x) {#x, x}
   C(no_imports), C(packed_no_names), C(normal_import), C(exec_page_stays_exec), C(data_page_not_exec), C(sizes_holds_module), C(sizes_skips_unloaded), C(long_log_path), C(long_mods_path), C(long_data_dir),
-  C(missing_logs_folder), C(other_build_says_so), C(failed_mod_keeps_popups), C(loaded_mod_sets_env), C(progress_keys), C(progress_list), C(progress_not_borrowed), C(progress_cut_short), C(progress_junk) };
+  C(missing_logs_folder), C(other_build_says_so), C(failed_mod_keeps_popups), C(loaded_mod_sets_env), C(progress_keys), C(progress_list), C(progress_not_borrowed), C(progress_not_borrowed_plain), C(progress_cut_short), C(progress_junk) };
 int main(void) { int bad = 0, n = sizeof T / sizeof *T; for (int i = 0; i < n; i++) { fflush(stdout); pid_t p = fork(); if (!p) { alarm(10); T[i].f(); fflush(stdout); _exit(0); } int s; waitpid(p, &s, 0);
     if (WIFSIGNALED(s)) printf("    signal %d\n", WTERMSIG(s)); printf("%s %s\n", s ? "FAIL" : "ok  ", T[i].n); bad += !!s; } printf("%d of %d passed\n", n - bad, n); return !!bad; }

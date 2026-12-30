@@ -51,7 +51,9 @@ static void early(void) {
   if (!ach) { achError = GetLastError(); for (int i = 0; i < 3; i++) if (ours[i]) SetEnvironmentVariableW(set[i][0], NULL); return; }   // Tequila shows its own then
   nameOk = patchImport(ach, "K32GetModuleBaseNameW", (void *)name, (void **)&realName); gateOk = patchImport(ach, "VirtualQuery", (void *)query, &old); }
 // End of the {...} an id belongs to: the one after it ("5":{...}) or the one around it ({"id":"5",...}).
-static char *entryEnd(char *p) { int d = p[strspn(p, " \t\r\n")] != ':';
+// A plain value ("5":true) ends right there.
+static char *entryEnd(char *p) { p += strspn(p, " \t\r\n"); int d = *p != ':';
+  if (!d) { p++; p += strspn(p, " \t\r\n"); if (*p != '{') { if (*p == '"') { while (*++p && *p != '"') if (*p == '\\' && p[1]) p++; if (*p) p++; } return p; } }
   for (; *p; p++) { if (*p == '"') { while (*++p && *p != '"') if (*p == '\\' && p[1]) p++; if (!*p) break; } else if (*p == '{') d++; else if (*p == '}' && --d <= 0) return p; } return NULL; }
 static void achievements(void) {
   void *mine[2] = { (void *)HCHttpCallRequestSetRequestBodyBytes, (void *)HCHttpCallRequestSetRequestBodyString };
