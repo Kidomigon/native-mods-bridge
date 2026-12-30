@@ -29,8 +29,9 @@ static DWORD WINAPI name(HANDLE p, HMODULE m, LPWSTR b, DWORD n) {
   if (as && b && n > wcslen(as)) { wcscpy(b, as); r = (DWORD)wcslen(as); } return r; }
 static BOOL patchImport(HMODULE m, const char *fn, void *to, void **old) {
   BYTE *b = (BYTE *)m; IMAGE_NT_HEADERS64 *nt = (void *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew);
-  IMAGE_IMPORT_DESCRIPTOR *d = (void *)(b + nt->OptionalHeader.DataDirectory[1].VirtualAddress);
-  for (; d->Name; d++) { ULONGLONG *l = (void *)(b + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk)), *t = (void *)(b + d->FirstThunk);
+  DWORD at = nt->OptionalHeader.DataDirectory[1].VirtualAddress; if (!at) return FALSE;   // imports nothing
+  // Packed files can lack the list of names. The other list holds addresses by now, not names: leave those alone.
+  for (IMAGE_IMPORT_DESCRIPTOR *d = (void *)(b + at); d->Name; d++) { if (!d->OriginalFirstThunk) continue; ULONGLONG *l = (void *)(b + d->OriginalFirstThunk), *t = (void *)(b + d->FirstThunk);
     for (; *l; l++, t++) if (!(*l >> 63) && !strcmp((char *)b + (DWORD)*l + 2, fn)) { *old = (void *)*t; return put(t, &to, 8); } }
   return FALSE; }
 static SIZE_T WINAPI query(LPCVOID a, PMEMORY_BASIC_INFORMATION i, SIZE_T n) { if (!ready) { if (i && n) memset(i, 0, n); return 0; } return VirtualQuery(a, i, n); }
