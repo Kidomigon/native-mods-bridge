@@ -80,12 +80,12 @@ static void missing_logs_folder(void) { gameMap(); wcscpy(root, L"C:\\t"); logsT
 static void other_build_says_so(void) { gameMap(); ((IMAGE_NT_HEADERS64 *)(game + 0x80))->FileHeader.TimeDateStamp = 1; wcscpy(exePath, L"C:\\t\\native\\game.exe"); wcscpy(selfPath, L"C:\\t\\mods\\b.dll"); CHECK(DllMain((HMODULE)1, 1, NULL)); CHECK(lf || logLen); CHECK(((IMAGE_NT_HEADERS64 *)(game + 0x80))->OptionalHeader.SizeOfImage == 0xB073000); }
 static void failed_mod_keeps_popups(void) { wcscpy(mods, L"C:\\t\\mods"); mod("x", TRUE); achThere = TRUE; achLoads = FALSE; early(); CHECK(envs == 0); }
 static void loaded_mod_sets_env(void) { wcscpy(mods, L"C:\\t\\mods"); mod("x", TRUE); achThere = achLoads = TRUE; early(); CHECK(envs == 3); }
-#define PASSED(j, want) do { run(j); CHECK(calls == ((want) ? 1 : 0)); if (want) CHECK(!strcmp(strchr(got[0], '['), want)); } while (0)
+#define PASSED(j, want) do { run(j); CHECK(calls == 1); CHECK(!strcmp(strchr(got[0], '['), want)); } while (0)
 static void progress_keys(void) { PASSED("{\"entries\":{\"5\":{\"percent\":10},\"6\":{\"t\":{\"a\":1},\"percent\":100}}}", "[{\"id\":\"5\",\"percentComplete\":10},{\"id\":\"6\",\"percentComplete\":100}]}"); }
 static void progress_list(void) { PASSED("{\"entries\":[{\"id\":\"5\",\"percent\":10},{\"id\":\"6\",\"percent\":100}]}", "[{\"id\":\"5\",\"percentComplete\":10},{\"id\":\"6\",\"percentComplete\":100}]}"); }
 static void progress_not_borrowed(void) { PASSED("{\"entries\":{\"5\":{\"seen\":true},\"6\":{\"percent\":100}}}", "[{\"id\":\"6\",\"percentComplete\":100}]}"); }
 static void progress_cut_short(void) { PASSED("{\"entries\":{\"5\":{\"percent\":10},\"6\":{\"percent\":1", "[{\"id\":\"5\",\"percentComplete\":10}]}"); }
-static void progress_junk(void) { PASSED("{\"entries\":{\"99999999999999999999\":{\"percent\":5},\"-1\":{\"percent\":5},\"\":\"\\\"\",\"7\":{\"percent\":101}}}", (char *)NULL); }
+static void progress_junk(void) { run("{\"entries\":{\"99999999999999999999\":{\"percent\":5},\"-1\":{\"percent\":5},\"\":\"\\\"\",\"7\":{\"percent\":101}}}"); CHECK(!calls); }
 
 static const struct { const char *n; void (*f)(void); } T[] = {
 #define C(x) {#x, x}
