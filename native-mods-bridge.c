@@ -21,7 +21,8 @@ static void say(const char *f, ...) { if (!lf) return; SYSTEMTIME t; GetLocalTim
 // What the native version has no library for: the same "not there" answer Tequila gives.
 __declspec(dllexport) long HCHttpCallRequestSetRequestBodyBytes(void *c, const void *b, unsigned n) { (void)c; (void)b; (void)n; return (long)0x80004001; }
 __declspec(dllexport) long HCHttpCallRequestSetRequestBodyString(void *c, const char *s) { (void)c; (void)s; return (long)0x80004001; }
-static BOOL put(void *at, const void *v, size_t n) { DWORD o; if (!VirtualProtect(at, n, PAGE_READWRITE, &o)) return FALSE; memcpy(at, v, n); VirtualProtect(at, n, o, &o); return TRUE; }
+// A page that also holds code must stay runnable while it is written: other threads may be in it.
+static BOOL put(void *at, const void *v, size_t n) { MEMORY_BASIC_INFORMATION i; DWORD o, rw = VirtualQuery(at, &i, sizeof i) && (i.Protect & 0xF0) ? PAGE_EXECUTE_READWRITE : PAGE_READWRITE; if (!VirtualProtect(at, n, rw, &o)) return FALSE; memcpy(at, v, n); VirtualProtect(at, n, o, &o); return TRUE; }
 static DWORD (WINAPI *realName)(HANDLE, HMODULE, LPWSTR, DWORD);
 static DWORD WINAPI name(HANDLE p, HMODULE m, LPWSTR b, DWORD n) {
   const WCHAR *as = NULL; DWORD r = realName(p, m, b, n);
